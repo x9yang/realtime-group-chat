@@ -29,6 +29,7 @@ class ChatApp(App):
         self.session_mgr = SessionManager()
         self.local_db = get_db()
         self._chat_screen: ChatScreen | None = None
+        self._password: str = ""
 
     def on_mount(self):
         self.push_screen(LoginScreen())
@@ -42,6 +43,7 @@ class ChatApp(App):
         asyncio.create_task(self._do_register(username, password))
 
     async def _do_login(self, username: str, password: str):
+        self._password = password
         ok = await self.client.connect()
         if not ok:
             self._get_login_screen().show_error("无法连接到服务器")
@@ -50,6 +52,7 @@ class ChatApp(App):
         await self.client.send({"type": MSG_TYPE_LOGIN, "username": username, "password": password})
 
     async def _do_register(self, username: str, password: str):
+        self._password = password
         ok = await self.client.connect()
         if not ok:
             self._get_login_screen().show_error("无法连接到服务器")
@@ -79,9 +82,19 @@ class ChatApp(App):
 
     def _on_login_result(self, msg: dict):
         if msg.get("ok"):
-            self._enter_chat()
+            if self._chat_screen is not None:
+                # Reconnect scenario — update existing UI
+                self._chat_screen.set_connected(True)
+                self._chat_screen.add_system_message("已重新连接")
+                asyncio.create_task(self.client.send({"type": MSG_TYPE_LIST_GROUPS}))
+                asyncio.create_task(self.client.send({"type": MSG_TYPE_GET_ONLINE}))
+            else:
+                self._enter_chat()
         else:
-            self._get_login_screen().show_error(msg.get("token", msg.get("error", "登录失败")))
+            if self._chat_screen is not None:
+                self._chat_screen.add_system_message(f"重新登录失败: {msg.get('error', '')}")
+            else:
+                self._get_login_screen().show_error(msg.get("error", "登录失败"))
 
     def _on_register_result(self, msg: dict):
         if msg.get("ok"):
@@ -221,8 +234,8 @@ class ChatApp(App):
     async def _try_reconnect(self):
         ok = await self.client.reconnect()
         if ok and self.client.username:
-            from common.constants import MSG_TYPE_LOGIN
-            await self.client.send({"type": MSG_TYPE_LOGIN, "username": self.client.username, "password": ""})
+            asyncio.create_task(self.client.read_loop())
+            await self.client.send({"type": MSG_TYPE_LOGIN, "username": self.client.username, "password": self._password})
 
     def message_submitted(self, text: str):
         if text.startswith("/"):
