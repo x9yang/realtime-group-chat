@@ -136,6 +136,36 @@ class TestValidate:
         ok, error_msg = validate(msg)
         assert ok is False
 
+    def test_create_group_missing_group_name(self):
+        msg = {"type": "CREATE_GROUP"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg
+
+    def test_join_group_missing_group_id(self):
+        msg = {"type": "JOIN_GROUP"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg
+
+    def test_leave_group_missing_group_id(self):
+        msg = {"type": "LEAVE_GROUP"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg
+
+    def test_get_history_missing_session_id(self):
+        msg = {"type": "GET_HISTORY", "session_type": "group"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg
+
+    def test_ping_passes_validation(self):
+        msg = {"type": "PING"}
+        ok, error_msg = validate(msg)
+        assert ok is True
+        assert error_msg is None
+
 
 class TestMakeError:
     def test_make_error_parse(self):

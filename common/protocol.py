@@ -5,6 +5,10 @@ from common.constants import (
     MSG_TYPE_REGISTER,
     MSG_TYPE_LOGIN,
     MSG_TYPE_SEND_MSG,
+    MSG_TYPE_CREATE_GROUP,
+    MSG_TYPE_JOIN_GROUP,
+    MSG_TYPE_LEAVE_GROUP,
+    MSG_TYPE_GET_HISTORY,
     MSG_TYPE_ERROR,
     ERROR_PARSE,
     ERROR_MISSING_TYPE,
@@ -17,14 +21,15 @@ _REQUIRED_FIELDS = {
     MSG_TYPE_REGISTER: ["username", "password"],
     MSG_TYPE_LOGIN: ["username", "password"],
     MSG_TYPE_SEND_MSG: ["content", "msg_type"],
-    "CREATE_GROUP": ["group_name"],
-    "JOIN_GROUP": ["group_id"],
-    "LEAVE_GROUP": ["group_id"],
-    "GET_HISTORY": ["session_id", "session_type"],
+    MSG_TYPE_CREATE_GROUP: ["group_name"],
+    MSG_TYPE_JOIN_GROUP: ["group_id"],
+    MSG_TYPE_LEAVE_GROUP: ["group_id"],
+    MSG_TYPE_GET_HISTORY: ["session_id", "session_type"],
 }
 
 
 def serialize(msg: dict) -> bytes:
+    msg = dict(msg)
     if "ts" not in msg:
         msg["ts"] = time.time()
     return (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8")
@@ -46,7 +51,7 @@ def validate(msg: dict) -> tuple[bool, str | None]:
 
     msg_type = msg["type"]
 
-    if msg_type not in ALL_MESSAGE_TYPES and msg_type != MSG_TYPE_ERROR:
+    if msg_type not in ALL_MESSAGE_TYPES:
         return False, ERROR_UNKNOWN_TYPE
 
     required = _REQUIRED_FIELDS.get(msg_type, [])
