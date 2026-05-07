@@ -27,7 +27,7 @@ async def main():
     conn_mgr._router = router
     heartbeat = HeartbeatMonitor(conn_mgr, auth_mgr, HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT)
     # Wire PONG recording into router
-    router._handlers["PONG"] = lambda msg, uid: heartbeat.record_pong(uid) or [(uid, {"type": "PONG"})]
+    router._pong_callback = heartbeat.record_pong
     await heartbeat.start()
     try:
         await conn_mgr.start(SERVER_HOST, SERVER_PORT)

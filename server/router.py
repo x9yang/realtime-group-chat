@@ -23,6 +23,7 @@ class MessageRouter:
         self._auth = auth_mgr
         self._groups = group_mgr
         self._conn = conn_mgr
+        self._pong_callback = None
         self._handlers = {
             MSG_TYPE_REGISTER: self._handle_register,
             MSG_TYPE_LOGIN: self._handle_login,
@@ -35,6 +36,7 @@ class MessageRouter:
             MSG_TYPE_GET_HISTORY: self._handle_get_history,
             MSG_TYPE_GET_ONLINE: self._handle_get_online,
             MSG_TYPE_PING: self._handle_ping,
+            MSG_TYPE_PONG: self._handle_pong,
         }
 
     async def dispatch(self, msg: dict, user_id: int | None) -> list[tuple[int | str, dict]]:
@@ -197,4 +199,9 @@ class MessageRouter:
         return [(uid, {"type": MSG_TYPE_ONLINE_USERS, "users": users})]
 
     async def _handle_ping(self, msg, uid):
+        return [(uid, {"type": MSG_TYPE_PONG})]
+
+    async def _handle_pong(self, msg, uid):
+        if self._pong_callback and uid is not None:
+            self._pong_callback(uid)
         return [(uid, {"type": MSG_TYPE_PONG})]

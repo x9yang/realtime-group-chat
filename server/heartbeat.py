@@ -36,7 +36,7 @@ class HeartbeatMonitor:
             ping_body = serialize({"type": MSG_TYPE_PING})
             dead = []
             for uid in self._conn.get_online_user_ids():
-                writer = self._conn._writers.get(uid)
+                writer = self._conn.get_writer(uid)
                 if writer is None:
                     continue
                 try:
@@ -53,5 +53,5 @@ class HeartbeatMonitor:
                     token = self._auth.get_token(uid)
                     if token:
                         await self._auth.logout(token)
-                    self._conn._writers.pop(uid, None)
+                    self._conn.remove_writer(uid)
                     logger.info(f"Heartbeat timeout: {username}")

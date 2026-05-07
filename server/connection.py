@@ -62,15 +62,24 @@ class ConnectionManager:
                                 self._writers[new_uid] = writer
                                 self._unauth_writers.pop(anon_id, None)
                                 anon_id = new_uid
-                    elif msg["type"] == "PONG":
-                        pass  # heartbeat pong handled separately
+                    # PONG handled by router._handle_pong, no special case needed
         except (ConnectionResetError, asyncio.IncompleteReadError, BrokenPipeError):
             logger.info(f"Connection lost from {addr}")
         finally:
             self._cleanup(anon_id, addr)
 
     async def _deliver(self, target, msg: dict, writer=None):
-        if target is None or target == "*":
+        if target is None:
+            if writer is not None:
+                try:
+                    writer.write(serialize(msg))
+                    await writer.drain()
+                except Exception:
+                    pass
+            return
+        if target == "*":
+            for uid in self._writers:
+                await self.send_to_user(uid, msg)
             return
         w = self._writers.get(target)
         if w is not None:
@@ -93,6 +102,12 @@ class ConnectionManager:
         for uid in member_ids:
             if uid != exclude_user:
                 await self.send_to_user(uid, msg)
+
+    def get_writer(self, user_id: int):
+        return self._writers.get(user_id)
+
+    def remove_writer(self, user_id: int):
+        return self._writers.pop(user_id, None)
 
     def get_online_user_ids(self) -> list[int]:
         return list(self._writers.keys())
