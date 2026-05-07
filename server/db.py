@@ -1,5 +1,5 @@
 import aiosqlite
-from server.config import DB_PATH
+import server.config as _config
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -48,7 +48,7 @@ _db: aiosqlite.Connection | None = None
 async def get_db() -> aiosqlite.Connection:
     global _db
     if _db is None:
-        _db = await aiosqlite.connect(DB_PATH)
+        _db = await aiosqlite.connect(_config.DB_PATH)
         _db.row_factory = aiosqlite.Row
         await _db.executescript(_SCHEMA)
         await _db.commit()
