@@ -1,4 +1,5 @@
 import pytest
+import json
 from common.constants import (
     MSG_TYPE_REGISTER, MSG_TYPE_LOGIN, MSG_TYPE_LOGOUT,
     MSG_TYPE_CREATE_GROUP, MSG_TYPE_JOIN_GROUP, MSG_TYPE_LEAVE_GROUP,
@@ -13,6 +14,7 @@ from common.constants import (
     ALL_MESSAGE_TYPES, CLIENT_MESSAGE_TYPES, SERVER_MESSAGE_TYPES,
     VALID_MSG_TYPES,
 )
+from common.protocol import serialize, deserialize, validate, make_error
 
 
 class TestConstants:
@@ -48,3 +50,100 @@ class TestConstants:
     def test_valid_msg_types_contains_both(self):
         assert "text" in VALID_MSG_TYPES
         assert "image_base64" in VALID_MSG_TYPES
+
+
+class TestSerialize:
+    def test_serialize_simple_message(self):
+        msg = {"type": "LOGIN", "username": "alice"}
+        result = serialize(msg)
+        assert result.endswith(b"\n")
+        parsed = json.loads(result.decode("utf-8").strip())
+        assert parsed["type"] == "LOGIN"
+        assert parsed["username"] == "alice"
+        assert "ts" in parsed
+
+    def test_serialize_with_timestamp(self):
+        msg = {"type": "SEND_MSG", "content": "hi", "ts": 1700000000}
+        result = serialize(msg)
+        assert result.endswith(b"\n")
+        parsed = json.loads(result.decode("utf-8").strip())
+        assert parsed["type"] == "SEND_MSG"
+
+
+class TestDeserialize:
+    def test_deserialize_valid_message(self):
+        line = b'{"type": "LOGIN", "username": "alice"}\n'
+        result = deserialize(line)
+        assert result["type"] == "LOGIN"
+        assert result["username"] == "alice"
+
+    def test_deserialize_strips_newline(self):
+        line = b'{"type": "PING"}\n'
+        result = deserialize(line)
+        assert result["type"] == "PING"
+
+    def test_deserialize_invalid_json(self):
+        result = deserialize(b"not json\n")
+        assert result is None
+
+    def test_deserialize_empty_string(self):
+        result = deserialize(b"\n")
+        assert result is None
+
+    def test_deserialize_empty_bytes(self):
+        result = deserialize(b"")
+        assert result is None
+
+
+class TestValidate:
+    def test_valid_message(self):
+        msg = {"type": "LOGIN", "username": "alice", "password": "123"}
+        ok, error_msg = validate(msg)
+        assert ok is True
+        assert error_msg is None
+
+    def test_missing_type_field(self):
+        msg = {"username": "alice"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_TYPE" in error_msg
+
+    def test_unknown_message_type(self):
+        msg = {"type": "UNKNOWN_TYPE_XYZ"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "UNKNOWN_TYPE" in error_msg
+
+    def test_register_missing_username(self):
+        msg = {"type": "REGISTER", "password": "123"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg
+
+    def test_send_msg_missing_content(self):
+        msg = {"type": "SEND_MSG", "to_group": "g1", "msg_type": "text"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+        assert "MISSING_FIELD" in error_msg or "content" in error_msg.lower()
+
+    def test_send_msg_no_target(self):
+        msg = {"type": "SEND_MSG", "content": "hi", "msg_type": "text"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+
+    def test_send_msg_invalid_msg_type(self):
+        msg = {"type": "SEND_MSG", "content": "hi", "to_group": "g1", "msg_type": "video"}
+        ok, error_msg = validate(msg)
+        assert ok is False
+
+
+class TestMakeError:
+    def test_make_error_parse(self):
+        msg = make_error("PARSE_ERROR", "invalid json")
+        assert msg["type"] == "ERROR"
+        assert msg["code"] == "PARSE_ERROR"
+
+    def test_make_error_missing_type(self):
+        msg = make_error("MISSING_TYPE")
+        assert msg["type"] == "ERROR"
+        assert msg["code"] == "MISSING_TYPE"
